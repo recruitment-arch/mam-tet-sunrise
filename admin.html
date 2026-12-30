@@ -1,0 +1,65 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Tổng kết Mâm Tết Sunrise</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600&family=Lobster&display=swap" rel="stylesheet">
+<style>body{margin:0;min-height:100vh;background:#fff1c9;color:#4a1410;font-family:'Be Vietnam Pro',sans-serif;text-align:center;padding:20px}main{max-width:720px;margin:auto}input,button,a{font:600 1rem 'Be Vietnam Pro',sans-serif;padding:12px 20px;border-radius:99px;border:1px solid #b3121d;margin:4px}button,a{background:#b3121d;color:#ffe9a8;text-decoration:none;display:inline-block;cursor:pointer}canvas{width:100%;border-radius:16px;margin-top:12px}[hidden]{display:none}</style></head><body><main>
+<form id="f"><input id="key" type="password" placeholder="Mật khẩu admin" aria-label="Mật khẩu admin"><button>Xem tổng kết</button></form>
+<p id="msg" role="status"></p><a id="dl" download="tong-ket-mam-tet.png" hidden>Tải ảnh tổng kết</a><canvas id="c" hidden></canvas></main>
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+$("f").onsubmit = async e => {
+  e.preventDefault(); $("msg").textContent = "Đang tải...";
+  try {
+    let list;
+    if (API) {
+      const r = await (await fetch(API, { method: "POST", body: JSON.stringify({ admin: $("key").value }) })).json();
+      if (!r.ok) { $("msg").textContent = "Sai mật khẩu. Bạn nhập lại nhé."; return; }
+      list = r.answers;
+    } else list = JSON.parse(localStorage.getItem("tet") || "[]");
+    await document.fonts.load("80px Lobster"); await document.fonts.load("600 30px 'Be Vietnam Pro'");
+    await draw(list);
+    $("msg").textContent = API ? "" : "Bản thử: chỉ có dữ liệu trên máy này, chưa cần mật khẩu.";
+    $("c").hidden = $("dl").hidden = false;
+  } catch { $("msg").textContent = "Chưa tải được kết quả. Kiểm tra URL Apps Script và mạng."; }
+};
+async function draw(list) {
+  const count = new Map();
+  list.forEach(a => new Set((a.dish || "").split(/[,;+]/).map(s => s.trim().replace(/\s+/g, " ").toLocaleLowerCase("vi")).filter(Boolean))
+    .forEach(d => count.set(d, (count.get(d) || 0) + 1)));
+  const MAIN = ["Bánh tét", "Bánh chưng", "Thịt kho hột vịt", "Canh khổ qua", "Mứt dừa"];
+  const keys = MAIN.map(d => d.toLocaleLowerCase("vi"));
+  const top = MAIN.map((d, i) => [d, count.get(keys[i]) || 0]).sort((a, b) => b[1] - a[1]);
+  const others = [...count].filter(([d]) => !keys.includes(d)).sort((a, b) => b[1] - a[1]);
+  const pics = (await Promise.all(list.filter(a => a.photo).map(a => new Promise(res => {
+    const i = new Image(); i.onload = () => res([i, a.name]); i.onerror = () => res(null); i.src = a.photo; })))).filter(Boolean);
+  const c = $("c"), x = c.getContext("2d"), W = 1080, otherY = 420 + top.length * 80, photoY = otherY + (others.length ? 80 + Math.ceil(others.length / 2) * 50 : 0);
+  const H = Math.max(1350, photoY + Math.ceil(pics.length / 3) * 340 + 160);
+  c.width = W; c.height = H;
+  const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#b3121d"); g.addColorStop(1, "#e0661f");
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+  x.textAlign = "center"; x.font = "46px serif";
+  for (let i = 0; i < 90; i++) x.fillText(["🌸","🌼","🧧"][i % 3], i % 2 ? Math.random() * 70 : W - Math.random() * 70, Math.random() * H);
+  x.font = "80px serif"; x.fillText("🏮", 120, 120); x.fillText("🏮", W - 120, 120);
+  const text = (t, px, y, font, color = "#ffe9a8", max = 900) => { x.font = font; x.fillStyle = color; x.fillText(t, px, y, max); };
+  text("Mâm Tết nhà SEV", W/2, 150, "90px Lobster");
+  text(`${list.length} câu trả lời, ${pics.length} tấm ảnh`, W/2, 215, "34px 'Be Vietnam Pro'");
+  text("Món được điểm danh nhiều nhất", W/2, 310, "52px Lobster");
+  const most = top[0][1] || 1;
+  top.forEach(([d, n], i) => {
+    const y = 350 + i * 80;
+    x.fillStyle = "#fffaf0"; x.beginPath(); x.roundRect(100, y, 880, 64, 32); x.fill();
+    x.fillStyle = "#ffd35a"; x.beginPath(); x.roundRect(100, y, n ? Math.max(64, 880 * n / most) : 0, 64, 32); x.fill();
+    text(`${d[0].toLocaleUpperCase("vi")}${d.slice(1)}: ${n} lượt`, W/2, y + 43, "600 30px 'Be Vietnam Pro'", "#4a1410", 820);
+  });
+  if (others.length) text("Món Tết khác", W/2, otherY + 20, "52px Lobster");
+  others.forEach(([d, n], i) => text(`${d}: ${n} lượt`, 320 + (i % 2) * 440, otherY + 80 + Math.floor(i / 2) * 50, "30px 'Be Vietnam Pro'", "#ffe9a8", 400));
+  pics.forEach(([p, name], i) => {
+    const l = 90 + (i % 3) * 305, t = photoY + Math.floor(i / 3) * 340, k = Math.min(270 / p.width, 250 / p.height);
+    x.fillStyle = "#fffaf0"; x.fillRect(l, t, 290, 320);
+    x.drawImage(p, l + 145 - p.width*k/2, t + 135 - p.height*k/2, p.width*k, p.height*k);
+    text(name || "Người nhà Sunrise", l + 145, t + 300, "24px 'Be Vietnam Pro'", "#4a1410", 270);
+  });
+  text("Chúc cả nhà năm mới bình an!", W/2, H - 60, "52px Lobster");
+  $("dl").href = c.toDataURL("image/png");
+}
+</script></body></html>
